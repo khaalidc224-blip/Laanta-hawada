@@ -1,0 +1,1600 @@
+<html lang="so" dir="rtl"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>7C Smart Attendance - Laanta Hawada</title>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&amp;display=swap" rel="stylesheet">
+    <style>
+        :root { --p: #1a73e8; --s: #28a745; --d: #dc3545; --w: #f9a825; --bg: #f8f9fa; }
+        body { font-family: 'Cairo', sans-serif; background: var(--bg); margin: 0; padding: 0; overflow-x: hidden; }
+        .container { width: 95%; max-width: 800px; margin: auto; padding: 10px; box-sizing: border-box; }
+        
+        /* Macallinka Layout */
+        .header-card { background: #fff; padding: 15px; border-radius: 15px; text-align: center; margin-bottom: 15px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); border-top: 5px solid var(--p); }
+        .teacher-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+        select { width: 100%; padding: 10px; border-radius: 8px; font-size: 14px; font-family: 'Cairo'; font-weight: bold; border: 1px solid #ddd; background: #fff; }
+        
+        .student-row { border-bottom: 1px solid #eee; padding: 12px 5px; display: flex; justify-content: space-between; align-items: center; background: #fff; }
+        .student-row.incomplete { border-right: 5px solid var(--d); background: #fff5f5; }
+
+        .btn-group { display: flex; gap: 5px; }
+        .btn-st { border: 1.5px solid #eee; background: #fff; cursor: pointer; border-radius: 8px; padding: 8px 12px; font-size: 18px; }
+        .btn-st.active-p { background: #dcfce7; border-color: var(--s); }
+        .btn-st.active-a { background: #fee2e2; border-color: var(--d); }
+        .btn-st.active-l { background: #fef3c7; border-color: var(--w); }
+
+        .save-btn { width: 100%; padding: 22px; background: #222; color: white; border: none; border-radius: 15px; font-size: 22px; font-weight: 900; cursor: pointer; margin-top: 20px; }
+
+        /* Admin Dashboard Layout */
+        #adminPage { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #fff; z-index: 10000; display: none; overflow-y: auto; padding: 15px; box-sizing: border-box; }
+        .period-box { border-radius: 15px; margin-bottom: 25px; overflow: hidden; background: #fff; border: 1px solid #eee; box-shadow: 0 5px 15px rgba(0,0,0,0.05); }
+        .period-info { background: #222; color: #fff; padding: 15px; font-weight: bold; display: flex; justify-content: space-between; font-size: 14px; }
+        
+        .report-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 15px; border-bottom: 1px solid #f8f9fa; }
+        .border-a { border-right: 6px solid var(--d); }
+        .border-l { border-right: 6px solid var(--w); }
+        .border-p { border-right: 6px solid var(--s); }
+
+        /* Dashboard-ka Select Box-ka cusub */
+        .admin-select { width: 130px; padding: 8px; border-radius: 10px; font-size: 13px; font-weight: 900; border: none; background: #f0f2f5; cursor: pointer; text-align: center; }
+        
+        .tab-btn { flex: 1; padding: 12px; border-radius: 10px; cursor: pointer; font-size: 13px; font-weight: bold; border: 2px solid #333; text-align: center; }
+        .tab-btn.active { background: #333; color: white; }
+
+        .hidden { display: none; }
+        .only-missing .present-row { display: none; }
+        .alert-box { background: #fff5f5; color: #c53030; padding: 15px; border-radius: 12px; margin-bottom: 15px; border: 2px dashed #feb2b2; text-align: center; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div id="entryView" class="container">
+    <div class="header-card">
+        <h2 style="margin:0; color:#1a73e8;">Dugsiga Laanta Hawada - 7C</h2>
+        <div class="teacher-grid">
+            <select id="teacher">
+                <option>Suhayb Cumar: English</option>
+                <option>Cabdinaasir-Ilkacase: Xisaab</option>
+                <option>Khadar Maxamuud: Saynis</option>
+                <option>Cabdurashiid Axmed: Tarbiya</option>
+                <option>Cabdirashiid Axmed: Carabi</option>
+                <option>Axmed Cumar: Somaali</option>
+                <option>Khadar Axmed: Cilmi-bulsho</option>
+            </select>
+            <select id="period">
+                <option>Xiisada 1aad (7:00 AM)</option>
+                <option>Xiisada 2aad (7:45 AM)</option>
+                <option>Xiisada 3aad (8:30 AM)</option>
+                <option>Xiisada 4aad (9:15 AM)</option>
+                <option>Xiisada 5aad (10:30 AM)</option>
+                <option>Xiisada 6aad (11:15 AM)</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="student-list-card">
+        <div id="studentContainer"><div class="student-row" data-id="1" data-name="Aamiin Axmed Barre">
+            <span style="font-weight:bold;">1. Aamiin Axmed Barre</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="2" data-name="Aamiin Cabdisamd Yuusuf">
+            <span style="font-weight:bold;">2. Aamiin Cabdisamd Yuusuf</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="3" data-name="Aamiin Fu'aad Daahir">
+            <span style="font-weight:bold;">3. Aamiin Fu'aad Daahir</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="4" data-name="Aamiin Maxamuud Barre">
+            <span style="font-weight:bold;">4. Aamiin Maxamuud Barre</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="5" data-name="Abokor Axmed Caydiid">
+            <span style="font-weight:bold;">5. Abokor Axmed Caydiid</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="6" data-name="Axmed Cali Axmed">
+            <span style="font-weight:bold;">6. Axmed Cali Axmed</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="7" data-name="Baashe Maxamed Cismaan">
+            <span style="font-weight:bold;">7. Baashe Maxamed Cismaan</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="9" data-name="Cabaas Cabdi Ismaaciil">
+            <span style="font-weight:bold;">9. Cabaas Cabdi Ismaaciil</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="10" data-name="Cabdicasiis Barre Mataan">
+            <span style="font-weight:bold;">10. Cabdicasiis Barre Mataan</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="11" data-name="Cabdicasiis Yuusuf Ibraahim">
+            <span style="font-weight:bold;">11. Cabdicasiis Yuusuf Ibraahim</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="12" data-name="Cabdifataax Xasan Yuusuf">
+            <span style="font-weight:bold;">12. Cabdifataax Xasan Yuusuf</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="13" data-name="Cabdikariim Nuur Maxamed">
+            <span style="font-weight:bold;">13. Cabdikariim Nuur Maxamed</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="14" data-name="Cabdinajiib Xasan Cabdilaahi">
+            <span style="font-weight:bold;">14. Cabdinajiib Xasan Cabdilaahi</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="15" data-name="Cabdiraxiim Maxamed Garaad">
+            <span style="font-weight:bold;">15. Cabdiraxiim Maxamed Garaad</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="16" data-name="Cabdiraxmaan Ibraahim Jaamac">
+            <span style="font-weight:bold;">16. Cabdiraxmaan Ibraahim Jaamac</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="17" data-name="Cabdiraxmaan Khadar Maxamed">
+            <span style="font-weight:bold;">17. Cabdiraxmaan Khadar Maxamed</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="18" data-name="Cabdirisaaq Khaalid Ismaaciil">
+            <span style="font-weight:bold;">18. Cabdirisaaq Khaalid Ismaaciil</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="19" data-name="Caydarus Cabdi Cumar">
+            <span style="font-weight:bold;">19. Caydarus Cabdi Cumar</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="20" data-name="Daa'uud Ibraahim Jaamac">
+            <span style="font-weight:bold;">20. Daa'uud Ibraahim Jaamac</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="69" data-name="Iid Cali Maxamuud">
+            <span style="font-weight:bold;">69. Iid Cali Maxamuud</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="21" data-name="Ismaaciil Caydiid Xasan">
+            <span style="font-weight:bold;">21. Ismaaciil Caydiid Xasan</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="22" data-name="Ismaaciil Khaalid Ismaaciil">
+            <span style="font-weight:bold;">22. Ismaaciil Khaalid Ismaaciil</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="23" data-name="Jaamac Khadar Jaamac">
+            <span style="font-weight:bold;">23. Jaamac Khadar Jaamac</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="24" data-name="Khaalid Cabdi Buraale">
+            <span style="font-weight:bold;">24. Khaalid Cabdi Buraale</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="25" data-name="Khaalid Jaamac Xuseen">
+            <span style="font-weight:bold;">25. Khaalid Jaamac Xuseen</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="26" data-name="Khadar Cabdi Cali">
+            <span style="font-weight:bold;">26. Khadar Cabdi Cali</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="27" data-name="Khadar Cabdirashiid Yuusuf">
+            <span style="font-weight:bold;">27. Khadar Cabdirashiid Yuusuf</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="28" data-name="Maxamed Axmed Cabdisamed">
+            <span style="font-weight:bold;">28. Maxamed Axmed Cabdisamed</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="29" data-name="Maxamed Axmed Ibraahim">
+            <span style="font-weight:bold;">29. Maxamed Axmed Ibraahim</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="30" data-name="Maxamed Axmed Maxamed">
+            <span style="font-weight:bold;">30. Maxamed Axmed Maxamed</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="31" data-name="Maxamed Axmed Maxamuud">
+            <span style="font-weight:bold;">31. Maxamed Axmed Maxamuud</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="32" data-name="Maxamed Cabdiwali Maxamed">
+            <span style="font-weight:bold;">32. Maxamed Cabdiwali Maxamed</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="33" data-name="Maxamed Cali Ibraahim">
+            <span style="font-weight:bold;">33. Maxamed Cali Ibraahim</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="34" data-name="Maxamed Shaafici Maxamed">
+            <span style="font-weight:bold;">34. Maxamed Shaafici Maxamed</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="35" data-name="Mubaarig Cabdi Buraale">
+            <span style="font-weight:bold;">35. Mubaarig Cabdi Buraale</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="36" data-name="Mubaarig Ismaaciil Maxamuud">
+            <span style="font-weight:bold;">36. Mubaarig Ismaaciil Maxamuud</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="37" data-name="Mukhtaar Cabdiqani Xasan">
+            <span style="font-weight:bold;">37. Mukhtaar Cabdiqani Xasan</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="39" data-name="Muscab Mustafe Maxamed">
+            <span style="font-weight:bold;">39. Muscab Mustafe Maxamed</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="40" data-name="Mustafe Xiis Aadan">
+            <span style="font-weight:bold;">40. Mustafe Xiis Aadan</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="41" data-name="Mustafe Yuusuf Cumar">
+            <span style="font-weight:bold;">41. Mustafe Yuusuf Cumar</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="42" data-name="Muuse Rooble Cabdilaahi">
+            <span style="font-weight:bold;">42. Muuse Rooble Cabdilaahi</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="43" data-name="Muxiyadiin Axmed Warsame">
+            <span style="font-weight:bold;">43. Muxiyadiin Axmed Warsame</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="44" data-name="Muxiyadiin Mahad Axmed">
+            <span style="font-weight:bold;">44. Muxiyadiin Mahad Axmed</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="45" data-name="Nasri Cabdijibaar Maxamed">
+            <span style="font-weight:bold;">45. Nasri Cabdijibaar Maxamed</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="47" data-name="Nimcaan Naasir Cabdi">
+            <span style="font-weight:bold;">47. Nimcaan Naasir Cabdi</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="48" data-name="Nuur Cabdinaasir iimaan">
+            <span style="font-weight:bold;">48. Nuur Cabdinaasir iimaan</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="70" data-name="Sadaam jaamac cabdilaahi">
+            <span style="font-weight:bold;">70. Sadaam jaamac cabdilaahi</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="49" data-name="Sahal maxamuud cabdilaahi">
+            <span style="font-weight:bold;">49. Sahal maxamuud cabdilaahi</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="50" data-name="Sakariye cabdi ismaaciil">
+            <span style="font-weight:bold;">50. Sakariye cabdi ismaaciil</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="51" data-name="Sakariye cabdiqaadir daahir">
+            <span style="font-weight:bold;">51. Sakariye cabdiqaadir daahir</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="52" data-name="Sakariye ibraahim jaamac">
+            <span style="font-weight:bold;">52. Sakariye ibraahim jaamac</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="53" data-name="Sakariye xasan cabdilaahi">
+            <span style="font-weight:bold;">53. Sakariye xasan cabdilaahi</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="54" data-name="Salmaan maxamed aadan">
+            <span style="font-weight:bold;">54. Salmaan maxamed aadan</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="55" data-name="Salmaan maxamed faarax">
+            <span style="font-weight:bold;">55. Salmaan maxamed faarax</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="56" data-name="Salmaan xasan cabdilaahi">
+            <span style="font-weight:bold;">56. Salmaan xasan cabdilaahi</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="57" data-name="Salmaan yuusuf maxamuud">
+            <span style="font-weight:bold;">57. Salmaan yuusuf maxamuud</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="58" data-name="Sayid-cali cabdiraxmaan axmed">
+            <span style="font-weight:bold;">58. Sayid-cali cabdiraxmaan axmed</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="61" data-name="Sudaysi maxamuud aadan">
+            <span style="font-weight:bold;">61. Sudaysi maxamuud aadan</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="62" data-name="Suhayb kayse cabdi">
+            <span style="font-weight:bold;">62. Suhayb kayse cabdi</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="63" data-name="Xamse axmed maxamed">
+            <span style="font-weight:bold;">63. Xamse axmed maxamed</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="64" data-name="Xamse maxamed cali">
+            <span style="font-weight:bold;">64. Xamse maxamed cali</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="65" data-name="Xamse yuusuf daahir">
+            <span style="font-weight:bold;">65. Xamse yuusuf daahir</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="66" data-name="Xuseen siciid xuseen">
+            <span style="font-weight:bold;">66. Xuseen siciid xuseen</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="67" data-name="Yaxye cabdiraxmaan maxamed">
+            <span style="font-weight:bold;">67. Yaxye cabdiraxmaan maxamed</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div><div class="student-row" data-id="68" data-name="Yuusuf ibraahim jaamac">
+            <span style="font-weight:bold;">68. Yuusuf ibraahim jaamac</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div></div>
+        <button class="save-btn" onclick="submitData()">KAYDI XAADIRISKA</button>
+        <div style="display:flex; gap:10px; margin-top:15px;">
+            <button onclick="downloadApp()" style="flex:1; padding:15px; border-radius:12px; background:var(--p); color:white; border:none; font-weight:bold;">DOWNLOAD</button>
+            <button onclick="openAdmin()" style="flex:1; padding:15px; border-radius:12px; background:#333; color:white; border:none; font-weight:bold;">ADMIN</button>
+        </div>
+    </div>
+</div>
+
+<div id="adminPage" style="display: none;">
+    <div id="loginBox" style="max-width:350px; margin: 80px auto; text-align:center;" class="hidden">
+        <input type="password" id="pin" placeholder="PIN" style="width:80%; padding:15px; border-radius:10px; border:1px solid #ddd; text-align:center; font-size:20px;">
+        <button onclick="verifyAdmin()" style="width:85%; padding:15px; background:var(--p); color:white; border-radius:10px; border:none; margin-top:15px; font-weight:bold;">GALI</button>
+    </div>
+
+    <div id="dashboard" class="container">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+            <h2 style="margin:0">Maamulka</h2>
+            <input type="date" id="adminDate" onchange="loadFullReport()" style="padding:10px; border-radius:8px; border:1px solid #ddd;">
+        </div>
+        <div style="display:flex; gap:10px; margin-bottom:15px;">
+            <div id="btnAbs" class="tab-btn active" onclick="setTab('abs')">Maqan/Fasax</div>
+            <div id="btnAll" class="tab-btn" onclick="setTab('all')">Dhammaan</div>
+        </div>
+        <div id="reportContainer" class="only-missing"><div class="period-box"><div class="period-info"><span>Suhayb Cumar: English</span> <span>Xiisada 1aad (7:00 AM)</span></div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','1',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Aamiin Axmed Barre .1</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','2',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Aamiin Cabdisamd Yuusuf .2</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','3',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Aamiin Fu'aad Daahir .3</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','4',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Aamiin Maxamuud Barre .4</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','5',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Abokor Axmed Caydiid .5</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','6',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Axmed Cali Axmed .6</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','7',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Baashe Maxamed Cismaan .7</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','9',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Cabaas Cabdi Ismaaciil .9</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','10',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Cabdicasiis Barre Mataan .10</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','11',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Cabdicasiis Yuusuf Ibraahim .11</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','12',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Cabdifataax Xasan Yuusuf .12</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','13',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Cabdikariim Nuur Maxamed .13</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','14',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Cabdinajiib Xasan Cabdilaahi .14</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','15',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Cabdiraxiim Maxamed Garaad .15</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','16',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Cabdiraxmaan Ibraahim Jaamac .16</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','17',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Cabdiraxmaan Khadar Maxamed .17</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','18',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Cabdirisaaq Khaalid Ismaaciil .18</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','19',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Caydarus Cabdi Cumar .19</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','20',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Daa'uud Ibraahim Jaamac .20</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','21',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Ismaaciil Caydiid Xasan .21</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','22',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Ismaaciil Khaalid Ismaaciil .22</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','23',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Jaamac Khadar Jaamac .23</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','24',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Khaalid Cabdi Buraale .24</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','25',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Khaalid Jaamac Xuseen .25</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','26',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Khadar Cabdi Cali .26</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','27',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Khadar Cabdirashiid Yuusuf .27</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','28',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Maxamed Axmed Cabdisamed .28</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','29',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Maxamed Axmed Ibraahim .29</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','30',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Maxamed Axmed Maxamed .30</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','31',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Maxamed Axmed Maxamuud .31</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','32',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Maxamed Cabdiwali Maxamed .32</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','33',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Maxamed Cali Ibraahim .33</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','34',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Maxamed Shaafici Maxamed .34</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','35',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Mubaarig Cabdi Buraale .35</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','36',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Mubaarig Ismaaciil Maxamuud .36</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','37',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Mukhtaar Cabdiqani Xasan .37</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','39',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Muscab Mustafe Maxamed .39</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','40',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Mustafe Xiis Aadan .40</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','41',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Mustafe Yuusuf Cumar .41</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','42',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Muuse Rooble Cabdilaahi .42</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','43',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Muxiyadiin Axmed Warsame .43</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','44',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Muxiyadiin Mahad Axmed .44</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','45',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Nasri Cabdijibaar Maxamed .45</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','47',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Nimcaan Naasir Cabdi .47</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','48',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Nuur Cabdinaasir iimaan .48</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','49',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Sahal maxamuud cabdilaahi .49</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','50',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Sakariye cabdi ismaaciil .50</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','51',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Sakariye cabdiqaadir daahir .51</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','52',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Sakariye ibraahim jaamac .52</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','53',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Sakariye xasan cabdilaahi .53</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','54',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Salmaan maxamed aadan .54</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','55',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Salmaan maxamed faarax .55</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','56',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Salmaan xasan cabdilaahi .56</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','57',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Salmaan yuusuf maxamuud .57</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','58',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Sayid-cali cabdiraxmaan axmed .58</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','61',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Sudaysi maxamuud aadan .61</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','62',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Suhayb kayse cabdi .62</div>
+                        </div><div class="report-item border-a ">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','63',this.value)">
+                                <option value="✅">Jooga ✅</option>
+                                <option value="❌" selected="">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Xamse axmed maxamed .63</div>
+                        </div><div class="report-item border-l ">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','64',this.value)">
+                                <option value="✅">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡" selected="">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Xamse maxamed cali .64</div>
+                        </div><div class="report-item border-l ">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','65',this.value)">
+                                <option value="✅">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡" selected="">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Xamse yuusuf daahir .65</div>
+                        </div><div class="report-item border-a ">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','66',this.value)">
+                                <option value="✅">Jooga ✅</option>
+                                <option value="❌" selected="">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Xuseen siciid xuseen .66</div>
+                        </div><div class="report-item border-l ">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','67',this.value)">
+                                <option value="✅">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡" selected="">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Yaxye cabdiraxmaan maxamed .67</div>
+                        </div><div class="report-item border-a ">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','68',this.value)">
+                                <option value="✅">Jooga ✅</option>
+                                <option value="❌" selected="">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Yuusuf ibraahim jaamac .68</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','69',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Iid Cali Maxamuud .69</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 1aad (7:00 AM)','70',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Sadaam jaamac cabdilaahi .70</div>
+                        </div></div><div class="period-box"><div class="period-info"><span>Suhayb Cumar: English</span> <span>Xiisada 3aad (8:30 AM)</span></div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','1',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Aamiin Axmed Barre .1</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','2',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Aamiin Cabdisamd Yuusuf .2</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','3',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Aamiin Fu'aad Daahir .3</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','4',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Aamiin Maxamuud Barre .4</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','5',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Abokor Axmed Caydiid .5</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','6',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Axmed Cali Axmed .6</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','7',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Baashe Maxamed Cismaan .7</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','9',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Cabaas Cabdi Ismaaciil .9</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','10',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Cabdicasiis Barre Mataan .10</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','11',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Cabdicasiis Yuusuf Ibraahim .11</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','12',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Cabdifataax Xasan Yuusuf .12</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','13',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Cabdikariim Nuur Maxamed .13</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','14',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Cabdinajiib Xasan Cabdilaahi .14</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','15',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Cabdiraxiim Maxamed Garaad .15</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','16',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Cabdiraxmaan Ibraahim Jaamac .16</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','17',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Cabdiraxmaan Khadar Maxamed .17</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','18',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Cabdirisaaq Khaalid Ismaaciil .18</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','19',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Caydarus Cabdi Cumar .19</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','20',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Daa'uud Ibraahim Jaamac .20</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','21',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Ismaaciil Caydiid Xasan .21</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','22',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Ismaaciil Khaalid Ismaaciil .22</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','23',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Jaamac Khadar Jaamac .23</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','24',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Khaalid Cabdi Buraale .24</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','25',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Khaalid Jaamac Xuseen .25</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','26',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Khadar Cabdi Cali .26</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','27',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Khadar Cabdirashiid Yuusuf .27</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','28',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Maxamed Axmed Cabdisamed .28</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','29',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Maxamed Axmed Ibraahim .29</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','30',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Maxamed Axmed Maxamed .30</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','31',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Maxamed Axmed Maxamuud .31</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','32',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Maxamed Cabdiwali Maxamed .32</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','33',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Maxamed Cali Ibraahim .33</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','34',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Maxamed Shaafici Maxamed .34</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','35',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Mubaarig Cabdi Buraale .35</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','36',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Mubaarig Ismaaciil Maxamuud .36</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','37',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Mukhtaar Cabdiqani Xasan .37</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','39',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Muscab Mustafe Maxamed .39</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','40',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Mustafe Xiis Aadan .40</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','41',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Mustafe Yuusuf Cumar .41</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','42',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Muuse Rooble Cabdilaahi .42</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','43',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Muxiyadiin Axmed Warsame .43</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','44',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Muxiyadiin Mahad Axmed .44</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','45',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Nasri Cabdijibaar Maxamed .45</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','47',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Nimcaan Naasir Cabdi .47</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','48',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Nuur Cabdinaasir iimaan .48</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','49',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Sahal maxamuud cabdilaahi .49</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','50',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Sakariye cabdi ismaaciil .50</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','51',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Sakariye cabdiqaadir daahir .51</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','52',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Sakariye ibraahim jaamac .52</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','53',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Sakariye xasan cabdilaahi .53</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','54',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Salmaan maxamed aadan .54</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','55',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Salmaan maxamed faarax .55</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','56',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Salmaan xasan cabdilaahi .56</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','57',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Salmaan yuusuf maxamuud .57</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','58',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Sayid-cali cabdiraxmaan axmed .58</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','61',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Sudaysi maxamuud aadan .61</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','62',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Suhayb kayse cabdi .62</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','63',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Xamse axmed maxamed .63</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','64',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Xamse maxamed cali .64</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','65',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Xamse yuusuf daahir .65</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','66',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Xuseen siciid xuseen .66</div>
+                        </div><div class="report-item border-a ">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','67',this.value)">
+                                <option value="✅">Jooga ✅</option>
+                                <option value="❌" selected="">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Yaxye cabdiraxmaan maxamed .67</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','68',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Yuusuf ibraahim jaamac .68</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','69',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Iid Cali Maxamuud .69</div>
+                        </div><div class="report-item border-p present-row">
+                            <select class="admin-select" onchange="updateRecord('2026-01-21','Xiisada 3aad (8:30 AM)','70',this.value)">
+                                <option value="✅" selected="">Jooga ✅</option>
+                                <option value="❌">Maqan ❌</option>
+                                <option value="🟡">Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">Sadaam jaamac cabdilaahi .70</div>
+                        </div></div></div>
+        <button onclick="closeAdmin()" style="width:100%; padding:15px; background:#333; color:white; border-radius:10px; border:none; margin-top:20px; font-weight:bold;">XIR</button>
+    </div>
+</div>
+
+<script>
+    const firebaseConfig = { databaseURL: "https://khaalid-abees-default-rtdb.firebaseio.com" };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    const students = [
+        {id:"1", n:"Aamiin Axmed Barre"}, {id:"2", n:"Aamiin Cabdisamd Yuusuf"}, {id:"3", n:"Aamiin Fu'aad Daahir"},
+        {id:"4", n:"Aamiin Maxamuud Barre"}, {id:"5", n:"Abokor Axmed Caydiid"}, {id:"6", n:"Axmed Cali Axmed"},
+        {id:"7", n:"Baashe Maxamed Cismaan"}, {id:"9", n:"Cabaas Cabdi Ismaaciil"}, {id:"10", n:"Cabdicasiis Barre Mataan"},
+        {id:"11", n:"Cabdicasiis Yuusuf Ibraahim"}, {id:"12", n:"Cabdifataax Xasan Yuusuf"}, {id:"13", n:"Cabdikariim Nuur Maxamed"},
+        {id:"14", n:"Cabdinajiib Xasan Cabdilaahi"}, {id:"15", n:"Cabdiraxiim Maxamed Garaad"}, {id:"16", n:"Cabdiraxmaan Ibraahim Jaamac"},
+        {id:"17", n:"Cabdiraxmaan Khadar Maxamed"}, {id:"18", n:"Cabdirisaaq Khaalid Ismaaciil"}, {id:"19", n:"Caydarus Cabdi Cumar"},
+        {id:"20", n:"Daa'uud Ibraahim Jaamac"}, {id:"69", n:"Iid Cali Maxamuud"}, {id:"21", n:"Ismaaciil Caydiid Xasan"},
+        {id:"22", n:"Ismaaciil Khaalid Ismaaciil"}, {id:"23", n:"Jaamac Khadar Jaamac"}, {id:"24", n:"Khaalid Cabdi Buraale"},
+        {id:"25", n:"Khaalid Jaamac Xuseen"}, {id:"26", n:"Khadar Cabdi Cali"}, {id:"27", n:"Khadar Cabdirashiid Yuusuf"},
+        {id:"28", n:"Maxamed Axmed Cabdisamed"}, {id:"29", n:"Maxamed Axmed Ibraahim"}, {id:"30", n:"Maxamed Axmed Maxamed"},
+        {id:"31", n:"Maxamed Axmed Maxamuud"}, {id:"32", n:"Maxamed Cabdiwali Maxamed"}, {id:"33", n:"Maxamed Cali Ibraahim"},
+        {id:"34", n:"Maxamed Shaafici Maxamed"}, {id:"35", n:"Mubaarig Cabdi Buraale"}, {id:"36", n:"Mubaarig Ismaaciil Maxamuud"},
+        {id:"37", n:"Mukhtaar Cabdiqani Xasan"}, {id:"39", n:"Muscab Mustafe Maxamed"}, {id:"40", n:"Mustafe Xiis Aadan"},
+        {id:"41", n:"Mustafe Yuusuf Cumar"}, {id:"42", n:"Muuse Rooble Cabdilaahi"}, {id:"43", n:"Muxiyadiin Axmed Warsame"},
+        {id:"44", n:"Muxiyadiin Mahad Axmed"}, {id:"45", n:"Nasri Cabdijibaar Maxamed"}, {id:"47", n:"Nimcaan Naasir Cabdi"},
+        {id:"48", n:"Nuur Cabdinaasir iimaan"}, {id:"70", n:"Sadaam jaamac cabdilaahi"}, {id:"49", n:"Sahal maxamuud cabdilaahi"},
+        {id:"50", n:"Sakariye cabdi ismaaciil"}, {id:"51", n:"Sakariye cabdiqaadir daahir"}, {id:"52", n:"Sakariye ibraahim jaamac"},
+        {id:"53", n:"Sakariye xasan cabdilaahi"}, {id:"54", n:"Salmaan maxamed aadan"}, {id:"55", n:"Salmaan maxamed faarax"},
+        {id:"56", n:"Salmaan xasan cabdilaahi"}, {id:"57", n:"Salmaan yuusuf maxamuud"}, {id:"58", n:"Sayid-cali cabdiraxmaan axmed"},
+        {id:"61", n:"Sudaysi maxamuud aadan"}, {id:"62", n:"Suhayb kayse cabdi"}, {id:"63", n:"Xamse axmed maxamed"},
+        {id:"64", n:"Xamse maxamed cali"}, {id:"65", n:"Xamse yuusuf daahir"}, {id:"66", n:"Xuseen siciid xuseen"},
+        {id:"67", n:"Yaxye cabdiraxmaan maxamed"}, {id:"68", n:"Yuusuf ibraahim jaamac"}
+    ];
+
+    const container = document.getElementById('studentContainer');
+    students.forEach(s => {
+        container.innerHTML += `<div class="student-row" data-id="${s.id}" data-name="${s.n}">
+            <span style="font-weight:bold;">${s.id}. ${s.n}</span>
+            <div class="btn-group">
+                <button class="btn-st" onclick="setSt(this,'✅')">✅</button>
+                <button class="btn-st" onclick="setSt(this,'❌')">❌</button>
+                <button class="btn-st" onclick="setSt(this,'🟡')">🟡</button>
+            </div>
+        </div>`;
+    });
+
+    function setSt(btn, s) {
+        const row = btn.closest('.student-row');
+        row.querySelectorAll('.btn-st').forEach(b => b.className = 'btn-st');
+        if(s==='✅') btn.classList.add('active-p');
+        if(s==='❌') btn.classList.add('active-a');
+        if(s==='🟡') btn.classList.add('active-l');
+        row.setAttribute('data-res', s);
+        row.classList.remove('incomplete');
+    }
+
+    async function submitData() {
+        const date = new Date().toISOString().split('T')[0];
+        const per = document.getElementById('period').value;
+        const tea = document.getElementById('teacher').value;
+        const records = {};
+        let missing = 0;
+        document.querySelectorAll('.student-row').forEach(row => {
+            const res = row.getAttribute('data-res');
+            if(!res) { row.classList.add('incomplete'); missing++; }
+            records[row.getAttribute('data-id')] = { n: row.getAttribute('data-name'), s: res };
+        });
+        if(missing > 0) { alert("Dhiman: " + missing); return; }
+        const check = await db.ref(`Attendance/${date}/${per}`).once('value');
+        if(check.exists()) { alert("Mar hore ayaa la xaadiriyey!"); return; }
+        db.ref(`Attendance/${date}/${per}`).set({teacher: tea, records}).then(() => alert("GUUL!"));
+    }
+
+    function openAdmin() { document.getElementById('adminPage').style.display='block'; }
+    function closeAdmin() { document.getElementById('adminPage').style.display='none'; }
+    function verifyAdmin() {
+        if(document.getElementById('pin').value==='1234') {
+            document.getElementById('loginBox').classList.add('hidden');
+            document.getElementById('dashboard').classList.remove('hidden');
+            document.getElementById('adminDate').value = new Date().toISOString().split('T')[0];
+            loadFullReport();
+        }
+    }
+
+    function setTab(m) {
+        const area = document.getElementById('reportContainer');
+        if(m==='abs') { area.classList.add('only-missing'); document.getElementById('btnAbs').classList.add('active'); document.getElementById('btnAll').classList.remove('active'); }
+        else { area.classList.remove('only-missing'); document.getElementById('btnAll').classList.add('active'); document.getElementById('btnAbs').classList.remove('active'); }
+    }
+
+    function loadFullReport() {
+        const date = document.getElementById('adminDate').value;
+        const area = document.getElementById('reportContainer');
+        db.ref('Attendance/'+date).on('value', (snap) => {
+            area.innerHTML = "";
+            if(!snap.exists()) { area.innerHTML = "<center>Maanta waxba lama xaadirin.</center>"; return; }
+            const periods = ["Xiisada 1aad (7:00 AM)", "Xiisada 2aad (7:45 AM)", "Xiisada 3aad (8:30 AM)", "Xiisada 4aad (9:15 AM)", "Xiisada 5aad (10:30 AM)", "Xiisada 6aad (11:15 AM)"];
+            periods.forEach(p => {
+                if(snap.val()[p]) {
+                    const d = snap.val()[p];
+                    let html = `<div class="period-box"><div class="period-info"><span>${d.teacher}</span> <span>${p}</span></div>`;
+                    Object.entries(d.records).forEach(([id, r]) => {
+                        let bColor = r.s === '✅' ? 'border-p' : (r.s === '❌' ? 'border-a' : 'border-l');
+                        let pClass = r.s === '✅' ? 'present-row' : '';
+                        html += `<div class="report-item ${bColor} ${pClass}">
+                            <select class="admin-select" onchange="updateRecord('${date}','${p}','${id}',this.value)">
+                                <option value="✅" ${r.s==='✅'?'selected':''}>Jooga ✅</option>
+                                <option value="❌" ${r.s==='❌'?'selected':''}>Maqan ❌</option>
+                                <option value="🟡" ${r.s==='🟡'?'selected':''}>Fasax 🟡</option>
+                            </select>
+                            <div style="font-weight:bold; text-align:right;">${r.n} .${id}</div>
+                        </div>`;
+                    });
+                    area.innerHTML += html + "</div>";
+                }
+            });
+        });
+    }
+
+    function updateRecord(date, per, id, newVal) {
+        db.ref(`Attendance/${date}/${per}/records/${id}/s`).set(newVal);
+    }
+
+    function downloadApp() {
+        const blob = new Blob([document.documentElement.outerHTML], {type: 'text/html'});
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = '7C_Attendance.html';
+        a.click();
+    }
+</script>
+
+
+</body></html>
